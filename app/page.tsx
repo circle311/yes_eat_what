@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 type FoodState = "normal" | "liked" | "blocked";
-type Dish = { name: string; note: string; tags: string[]; cuisines?: string[] };
+type Dish = { name: string; note: string; tags: string[]; cuisines?: string[]; staple?: string };
 
 const groups: Record<string, string[]> = {
   "畜肉类": ["猪肉", "牛肉", "羊肉", "兔肉", "猪蹄", "猪耳朵", "猪舌头", "猪尾巴", "猪脑", "牛骨髓", "排骨", "牛蹄筋", "牛板筋"],
@@ -38,27 +38,36 @@ const recipes: Dish[] = [
   { name: "油麦菜炒豆干", note: "清脆与豆香搭配，简单耐吃", tags: ["油麦菜", "豆干"] },
   { name: "洋葱炒羊肉", note: "香气浓郁，适合偏重口味", tags: ["洋葱", "羊肉"] },
   { name: "秋葵蒸蛋", note: "口感柔和，适合儿童与老人", tags: ["秋葵", "鸡蛋"] },
-  { name: "花甲粉丝煲", note: "鲜香有主食感，聚餐气氛足", tags: ["花甲", "粉丝", "大蒜"] },
+  { name: "花甲粉丝煲", note: "鲜香有主食感，聚餐气氛足", tags: ["花甲", "粉丝", "大蒜"], staple: "面食粉类" },
   { name: "凉拌菠菜", note: "清口解腻，平衡整桌菜", tags: ["菠菜"] },
-  { name: "黑椒牛肉意面", note: "黑椒香气浓郁，主食与蛋白质兼顾", tags: ["牛肉", "面条", "洋葱"], cuisines: ["西餐"] },
+  { name: "黑椒牛肉意面", note: "黑椒香气浓郁，主食与蛋白质兼顾", tags: ["牛肉", "面条", "洋葱"], cuisines: ["西餐"], staple: "面食粉类" },
   { name: "奶油蘑菇鸡", note: "奶香柔和，适合搭配面包或意面", tags: ["鸡肉", "蘑菇", "洋葱"], cuisines: ["西餐"] },
   { name: "柠香烤鳕鱼", note: "清爽少油，突出鱼肉鲜味", tags: ["鳕鱼", "柠檬"], cuisines: ["西餐"] },
   { name: "尼斯风味沙拉", note: "蔬菜丰富，清爽平衡", tags: ["生菜", "西红柿", "鸡蛋"], cuisines: ["西餐"] },
-  { name: "照烧鸡肉饭", note: "甜咸酱香，米饭搭配很满足", tags: ["鸡肉", "洋葱"], cuisines: ["日料"] },
+  { name: "照烧鸡肉饭", note: "甜咸酱香，米饭搭配很满足", tags: ["鸡肉", "洋葱"], cuisines: ["日料"], staple: "米饭类" },
   { name: "味噌烤三文鱼", note: "咸鲜微甜，油脂香气细腻", tags: ["三文鱼"], cuisines: ["日料"] },
   { name: "日式牛肉寿喜锅", note: "暖锅共享，适合多人用餐", tags: ["牛肉", "豆腐", "金针菇", "大葱"], cuisines: ["日料"] },
   { name: "玉子烧", note: "柔软香甜，早餐或配菜都合适", tags: ["鸡蛋"], cuisines: ["日料"] },
   { name: "韩式辣炒鸡", note: "香辣浓郁，配饭很开胃", tags: ["鸡肉", "洋葱", "大蒜"], cuisines: ["韩餐"] },
-  { name: "韩式牛肉拌饭", note: "一碗兼顾肉、蛋和蔬菜", tags: ["牛肉", "鸡蛋", "菠菜", "香菇"], cuisines: ["韩餐"] },
+  { name: "韩式牛肉拌饭", note: "一碗兼顾肉、蛋和蔬菜", tags: ["牛肉", "鸡蛋", "菠菜", "香菇"], cuisines: ["韩餐"], staple: "米饭类" },
   { name: "豆腐海鲜汤", note: "热辣鲜香，适合凉爽天气", tags: ["豆腐", "虾", "花甲"], cuisines: ["韩餐"] },
   { name: "泰式柠檬虾", note: "酸辣明亮，清爽而有层次", tags: ["虾", "柠檬", "香菜"], cuisines: ["东南亚"] },
-  { name: "菠萝鸡肉炒饭", note: "果香酸甜，适合全家分享", tags: ["菠萝", "鸡肉", "鸡蛋"], cuisines: ["东南亚"] },
-  { name: "越式牛肉米粉", note: "汤头清鲜，香草气息丰富", tags: ["牛肉", "米粉", "香菜"], cuisines: ["东南亚"] }
+  { name: "菠萝鸡肉炒饭", note: "果香酸甜，适合全家分享", tags: ["菠萝", "鸡肉", "鸡蛋"], cuisines: ["东南亚"], staple: "米饭类" },
+  { name: "越式牛肉米粉", note: "汤头清鲜，香草气息丰富", tags: ["牛肉", "米粉", "香菜"], cuisines: ["东南亚"], staple: "面食粉类" }
 ];
 
-const cuisineOptions = ["不限菜系", "中餐", "西餐", "日料", "韩餐", "东南亚"];
+const mealStyles = ["中餐", "米饭类", "面食粉类", "日料", "西餐", "韩餐", "东南亚"];
+const foodExclusions = ["畜肉类", "家禽肉", "肉脏类", "鱼虾蟹", "贝类水产", "蛋类", "豆制品"];
+
+function matchesMealStyle(dish: Dish, style: string) {
+  return dish.staple === style || (dish.cuisines ?? ["中餐"]).includes(style);
+}
 
 export default function Home() {
+  const [mode, setMode] = useState<"quick" | "detailed" | null>(null);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const [budget, setBudget] = useState("无所谓");
+  const [resultNotice, setResultNotice] = useState("");
   const [states, setStates] = useState<Record<string, FoodState>>({});
   const [people, setPeople] = useState(2);
   const [richness, setRichness] = useState("中等");
@@ -79,9 +88,20 @@ export default function Home() {
   const [error, setError] = useState("");
 
   const counts = useMemo(() => Object.values(states).reduce((a, s) => ({ ...a, [s]: (a[s] || 0) + 1 }), {} as Record<string, number>), [states]);
+  const hasTendency = cuisine !== "不限菜系";
+  const tendencyConflict = excluded.includes(cuisine);
+  const hasDetail = Boolean(counts.liked || counts.blocked || notes || meal !== "晚餐" || taste !== "家常均衡");
+  const dishCount = richness === "简单" ? 2 : richness === "丰盛" ? Math.min(8, Math.max(5, people + 2)) : Math.min(6, Math.max(3, people + 1));
+
+  function toggleExclusion(category: string) {
+    setPlan(null);
+    setError("");
+    setExcluded(current => current.includes(category) ? current.filter(item => item !== category) : [...current, category]);
+  }
 
   function cycle(food: string) {
     setPlan(null);
+    setError("");
     setStates(prev => {
       const current = prev[food] || "normal";
       const next: FoodState = current === "normal" ? "liked" : current === "liked" ? "blocked" : "normal";
@@ -90,11 +110,27 @@ export default function Home() {
   }
 
   function makeLocalPlan() {
-    const wanted = recipes.filter(d => !d.tags.some(t => states[t] === "blocked") && (cuisine === "不限菜系" || (cuisine === "中餐" ? !d.cuisines || d.cuisines.includes("中餐") : d.cuisines?.includes(cuisine))));
-    const scored = wanted.map((d, i) => ({ d, score: d.tags.filter(t => states[t] === "liked").length * 20 + ((i * 7 + people * 3) % 13) }));
-    scored.sort((a, b) => b.score - a.score);
-    const base = richness === "简单" ? 2 : richness === "丰盛" ? Math.min(8, Math.max(5, people + 2)) : Math.min(6, Math.max(3, people + 1));
-    return scored.slice(0, base).map(x => x.d);
+    const blockedFoods = new Set(excluded.flatMap(category => groups[category] ?? []));
+    const eligible = recipes.filter(dish =>
+      !excluded.some(category => matchesMealStyle(dish, category)) &&
+      !dish.tags.some(tag => states[tag] === "blocked" || blockedFoods.has(tag))
+    );
+    const strictFilter = mode === "detailed" && hasTendency && !tendencyConflict;
+    const wanted = strictFilter ? eligible.filter(dish => matchesMealStyle(dish, cuisine)) : eligible;
+    const scored = wanted.map((dish, index) => ({
+      dish,
+      preferred: Number(hasTendency && matchesMealStyle(dish, cuisine)),
+      score: dish.tags.filter(tag => states[tag] === "liked").length * 20 + ((index * 7 + people * 3) % 13)
+    }));
+    scored.sort((a, b) => b.preferred - a.preferred || b.score - a.score);
+    const dishes = scored.slice(0, dishCount).map(entry => entry.dish);
+    if (!dishes.length) throw new Error("现有菜库没有符合条件的菜。请返回调整餐食倾向或排除项。");
+    const filled = hasTendency && dishes.some(dish => !matchesMealStyle(dish, cuisine));
+    const notices = [];
+    if (filled) notices.push(tendencyConflict ? "已按排除项避开所选餐食类型。" : "符合餐食倾向的菜品不足，菜单包含其他符合排除条件的菜品。");
+    if (dishes.length < dishCount) notices.push(`本次可提供 ${dishes.length} 道菜，少于目标的 ${dishCount} 道。`);
+    setResultNotice(notices.join(""));
+    return dishes;
   }
 
   function extractJson(text: string) {
@@ -113,6 +149,8 @@ export default function Home() {
 
   async function generate() {
     setError("");
+    setPlan(null);
+    setResultNotice("");
     setThinking(true);
     try {
       if (engine === "local") {
@@ -124,8 +162,7 @@ export default function Home() {
         if (url.protocol !== "https:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") throw new Error("为保护密钥，接口地址必须使用 HTTPS");
         const liked = Object.entries(states).filter(([, v]) => v === "liked").map(([k]) => k);
         const blocked = Object.entries(states).filter(([, v]) => v === "blocked").map(([k]) => k);
-        const dishCount = richness === "简单" ? 2 : richness === "丰盛" ? Math.min(8, Math.max(5, people + 2)) : Math.min(6, Math.max(3, people + 1));
-        const prompt = `你是一名专业家庭配餐师。请为${people}人设计一顿${richness}${meal}。菜系：${cuisine}；口味：${taste}；偏爱食材：${liked.join("、") || "无特别偏爱"}；绝对不能出现：${blocked.join("、") || "无"}；补充要求：${notes || "无"}。请兼顾荤素、营养、烹饪可行性与份量，共${dishCount}道菜。只返回JSON数组，不要Markdown。每项格式：{"name":"菜名","note":"简短搭配理由和建议份量","ingredients":["主要食材"]}。`;
+        const prompt = `你是一名专业家庭配餐师。请为${people}人设计一顿${richness}${meal}。餐食倾向：${tendencyConflict || !hasTendency ? "无" : cuisine}；口味：${taste}；偏爱食材：${liked.join("、") || "无特别偏爱"}；排除餐食和食材类别：${excluded.join("、") || "无"}；绝对不能出现的具体食材：${blocked.join("、") || "无"}；每人预算倾向：${budget}；补充要求：${notes || "无"}。排除项优先于餐食倾向、偏爱和补充要求。预算仅作为相对倾向，不要给出实际价格。请兼顾荤素、营养、烹饪可行性与份量，共${dishCount}道菜。只返回JSON数组，不要Markdown。每项格式：{"name":"菜名","note":"简短搭配理由和建议份量","ingredients":["主要食材"]}。`;
         const body = protocol === "responses"
           ? { model, input: prompt, store: false, text: { verbosity: "low" } }
           : { model, messages: [{ role: "system", content: "你是专业、谨慎的家庭配餐师。严格遵守忌口并只输出JSON。" }, { role: "user", content: prompt }], temperature: Number(temperature) };
@@ -167,21 +204,55 @@ export default function Home() {
       </header>
 
       <section id="builder" className="builder">
-        <div className="section-head"><div><span>01 / 用餐信息</span><h2>先说说这一餐</h2></div><p>信息越具体，搭配越贴心</p></div>
+        <div className="section-head"><h2>先说说这一餐</h2></div>
+        <div className="cuisine-options questionnaire-modes" role="group" aria-label="选择定制方式">
+          {(["quick", "detailed"] as const).map(option => (
+            <button key={option} type="button" className={mode === option ? "on" : ""} aria-pressed={mode === option} disabled={thinking} onClick={() => { setMode(option); setPlan(null); setError(""); }}>
+              {option === "quick" ? "快速搭配" : "详细定制"}
+            </button>
+          ))}
+        </div>
+        {mode && <fieldset className="questionnaire" disabled={thinking} aria-label="配餐问卷" onChange={() => { setPlan(null); setError(""); }}>
         <div className="form-grid">
-          <label>用餐人数<div className="stepper"><button onClick={() => setPeople(Math.max(1, people - 1))}>−</button><b>{people}</b><span>人</span><button onClick={() => setPeople(Math.min(20, people + 1))}>＋</button></div></label>
+          <label>用餐人数<div className="stepper"><button onClick={() => { setPeople(Math.max(1, people - 1)); setPlan(null); setError(""); }}>−</button><b>{people}</b><span>人</span><button onClick={() => { setPeople(Math.min(20, people + 1)); setPlan(null); setError(""); }}>＋</button></div></label>
+          <label>丰盛程度<div className="segments">{["简单", "中等", "丰盛"].map(x => <button className={richness === x ? "on" : ""} aria-pressed={richness === x} onClick={() => { setRichness(x); setPlan(null); setError(""); }} key={x}>{x}</button>)}</div></label>
+          <label>今天偏向吃什么？<select value={cuisine} onChange={e => setCuisine(e.target.value)}>
+            <option value="不限菜系">随便</option>
+            {mealStyles.map(style => <option key={style} value={style}>{style === "中餐" ? "家常中餐" : style}</option>)}
+          </select></label>
+          <div className="budget-option">
+            <label>对每人预算有偏好吗？
+              <select value={engine === "llm" ? budget : "无所谓"} disabled={engine !== "llm"} aria-describedby="budget-help" onChange={e => setBudget(e.target.value)}>
+                {["无所谓", "省一点", "适中", "可以丰盛些"].map(option => <option key={option}>{option}</option>)}
+              </select>
+            </label>
+            <small id="budget-help">仅适用于大模型配餐。</small>
+          </div>
+          {mode === "detailed" && <>
           <label>餐次<select value={meal} onChange={e => setMeal(e.target.value)}><option>早餐</option><option>午餐</option><option>晚餐</option><option>夜宵</option></select></label>
-          <label>丰盛程度<div className="segments">{["简单", "中等", "丰盛"].map(x => <button className={richness === x ? "on" : ""} onClick={() => setRichness(x)} key={x}>{x}</button>)}</div></label>
           <label>口味偏好<select value={taste} onChange={e => setTaste(e.target.value)}><option>家常均衡</option><option>清淡少油</option><option>香辣下饭</option><option>高蛋白</option><option>适合孩子</option></select></label>
           <label className="wide">补充要求（可选）<input value={notes} onChange={e => setNotes(e.target.value)} placeholder="例如：30 分钟内做好、有人不能吃辣、想要一道汤……" /></label>
+          </>}
         </div>
-        <div className="cuisine-picker">
-          <div><b>想吃哪种风味？</b><span>Agent 会优先生成对应菜系的组合</span></div>
-          <div className="cuisine-options">{cuisineOptions.map(item => <button key={item} className={cuisine === item ? "on" : ""} onClick={() => { setCuisine(item); setPlan(null); }}>{item}</button>)}</div>
-        </div>
+        <details className="exclusions">
+          <summary><strong>今天有什么不想吃？</strong><span>{excluded.length ? `已选 ${excluded.length} 类 ⌄` : "可跳过 ⌄"}</span></summary>
+          <div className="cuisine-options" role="group" aria-label="排除餐食和食材类别">
+            {[...mealStyles, ...foodExclusions].map(category => (
+              <button type="button" key={category} className={excluded.includes(category) ? "on" : ""} aria-pressed={excluded.includes(category)} onClick={() => toggleExclusion(category)}>{category === "中餐" ? "家常中餐" : category}</button>
+            ))}
+          </div>
+        </details>
+        {tendencyConflict && <p className="questionnaire-note" role="status">餐食倾向与排除项冲突，将优先按排除项配餐。</p>}
+        {mode === "quick" && hasDetail && (
+          <div className="questionnaire-note">
+            <p>已保留详细定制：{counts.liked || 0} 项偏爱、{counts.blocked || 0} 项不吃{meal !== "晚餐" ? ` · ${meal}` : ""}{taste !== "家常均衡" ? ` · ${taste}` : ""}{notes ? ` · ${notes}` : ""}。</p>
+            {engine === "local" && (notes || meal !== "晚餐" || taste !== "家常均衡") && <p>餐次、口味和补充要求用于大模型配餐。</p>}
+            <button type="button" disabled={thinking} onClick={() => { setMode("detailed"); setPlan(null); setError(""); }}>编辑详细定制</button>
+          </div>
+        )}
 
         <div className="engine-panel">
-          <div className="engine-title"><div><span>配餐引擎</span><h3>选择谁来为你搭配</h3></div><div className="engine-tabs"><button className={engine === "local" ? "on" : ""} onClick={() => { setEngine("local"); setError(""); }}>本地规则 <small>免费</small></button><button className={engine === "llm" ? "on" : ""} onClick={() => { setEngine("llm"); setError(""); }}>大模型 <small>BYOK</small></button></div></div>
+          <div className="engine-title"><div><span>配餐引擎</span><h3>选择谁来为你搭配</h3></div><div className="engine-tabs"><button className={engine === "local" ? "on" : ""} onClick={() => { setEngine("local"); setPlan(null); setError(""); }}>本地规则 <small>免费</small></button><button className={engine === "llm" ? "on" : ""} onClick={() => { setEngine("llm"); setPlan(null); setError(""); }}>大模型 <small>BYOK</small></button></div></div>
           {engine === "local" ? <div className="local-info"><b>⚡ 即时、免费、隐私友好</b><p>完全在当前页面中计算，不联网调用模型，不消耗任何 Token。</p></div> : <div className="llm-settings">
             <div className="security-note"><b>🔒 密钥保护模式</b><p>API Key 只保存在当前页面内存中，不写入数据库、Cookie 或浏览器存储；请求由你的浏览器直接发送到下方接口，本站服务器不会接触密钥。刷新页面即清除。</p></div>
             <div className="llm-grid">
@@ -197,7 +268,8 @@ export default function Home() {
           </div>}
         </div>
 
-        <div className="section-head food-head"><div><span>02 / 食材偏好</span><h2>点出你的态度</h2></div><div className="legend"><i className="liked"/>偏爱 <i className="blocked"/>不吃 <small>每个方块可连续点击</small></div></div>
+        {mode === "detailed" && <>
+        <div className="section-head food-head"><div><h2>食材偏好</h2></div><div className="legend"><i className="liked"/>偏爱 <i className="blocked"/>不吃 <small>每个方块可连续点击</small></div></div>
         <div className="categories">
           {Object.entries(groups).map(([group, foods], index) => <details key={group} open={index < 4}>
             <summary><b>{String(index + 1).padStart(2, "0")}</b><strong>{group}</strong><span>{foods.length} 种⌄</span></summary>
@@ -205,14 +277,17 @@ export default function Home() {
           </details>)}
         </div>
 
+        </>}
         {error && <div className="error-box" role="alert">{error}</div>}
         <div className="action-bar"><div><b>{counts.liked || 0}</b> 个偏爱 · <b>{counts.blocked || 0}</b> 个不吃 <small>{engine === "llm" ? `· ${model}` : "· 本地规则"}</small></div><button onClick={generate} disabled={thinking}>{thinking ? (engine === "llm" ? "模型正在搭配…" : "正在认真搭配…") : (engine === "llm" ? "让大模型配一餐" : "请 Agent 帮我配一餐")}<span>✦</span></button></div>
+        </fieldset>}
       </section>
 
       <section id="result" className={`result ${plan ? "show" : ""}`}>
-        {plan && <><div className="result-top"><div><span>YOUR MENU · 今日推荐</span><h2>{people} 人份 · {richness}{meal}</h2><p>{cuisine} · {taste}{notes ? ` · 已考虑「${notes}」` : " · 荤素搭配，口味有层次"}</p></div><button onClick={generate}>换一桌 ↻</button></div>
+        {plan && <><div className="result-top"><div><span>YOUR MENU · 今日推荐</span><h2>{people} 人份 · {richness}{meal}</h2><p>{hasTendency ? `餐食倾向：${cuisine}` : "不限餐食类型"}{engine === "llm" && ` · ${taste}`}</p></div><button onClick={generate}>换一桌 ↻</button></div>
+        {resultNotice && <p className="result-notice" role="status">{resultNotice}</p>}
         <div className="menu-grid">{plan.map((dish, i) => <article key={dish.name}><div className="dish-no">{String(i + 1).padStart(2, "0")}</div><div><h3>{dish.name}</h3><p>{dish.note}</p><div>{dish.tags.map(t => <span key={t}>{t}</span>)}</div></div></article>)}</div>
-        <div className="agent-note"><b>{engine === "llm" ? `${model} 的搭配思路` : "Agent 的搭配思路"}</b><p>优先使用你偏爱的食材，避开所有标记为“不吃”的选项；按 {people} 人份控制菜量，并用蛋白质、蔬菜和清口菜形成平衡。{engine === "local" && `建议每道荤菜准备约 ${Math.max(250, people * 120)}g 主料。`}</p></div></>}
+        <div className="agent-note"><b>{engine === "llm" ? "大模型配餐" : "本地配餐规则"}</b><p>{engine === "llm" ? "已向模型提供本餐的偏好和排除项。" : `已按菜品标签筛选排除项，并参考餐食倾向与偏爱食材。建议每道荤菜准备约 ${Math.max(250, people * 120)}g 主料。`}</p></div></>}
       </section>
 
       <footer><div className="brand"><span>食</span> 今日吃什么</div><p>认真选择，也认真吃饭。</p></footer>
