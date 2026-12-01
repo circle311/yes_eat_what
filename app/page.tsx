@@ -234,7 +234,7 @@ export default function Home() {
           <label className="wide">补充要求（可选）<input value={notes} onChange={e => setNotes(e.target.value)} placeholder="例如：30 分钟内做好、有人不能吃辣、想要一道汤……" /></label>
           </>}
         </div>
-        <details className="exclusions">
+        <details key={mode} className="exclusions" open={mode === "quick"}>
           <summary><strong>今天有什么不想吃？</strong><span>{excluded.length ? `已选 ${excluded.length} 类 ⌄` : "可跳过 ⌄"}</span></summary>
           <div className="cuisine-options" role="group" aria-label="排除餐食和食材类别">
             {[...mealStyles, ...foodExclusions].map(category => (
