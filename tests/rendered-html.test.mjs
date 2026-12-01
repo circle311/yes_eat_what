@@ -23,7 +23,7 @@ async function render() {
   );
 }
 
-test("server-renders the meal planner with its core controls", async () => {
+test("server-renders the meal planner with both questionnaire entry points", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
@@ -32,9 +32,10 @@ test("server-renders the meal planner with its core controls", async () => {
   assert.match(html, /<html[^>]*lang="zh-CN"/i);
   assert.match(html, /<title>今日吃什么｜智能配餐 Agent<\/title>/i);
   assert.match(html, /href="\/favicon\.svg"/);
-  for (const label of ["用餐人数", "丰盛程度", "食材偏好", "本地规则", "大模型", "请 Agent 帮我配一餐"]) {
+  for (const label of ["选择定制方式", "快速搭配", "详细定制"]) {
     assert.ok(html.includes(label), `Missing meal planner control: ${label}`);
   }
+  assert.doesNotMatch(html, /今天有什么不想吃|请 Agent 帮我配一餐/);
   assert.doesNotMatch(html, /Your site is taking shape|Building your site|codex-preview/i);
 });
 
