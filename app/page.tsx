@@ -1,9 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-
-type FoodState = "normal" | "liked" | "blocked";
-type Dish = { name: string; note: string; tags: string[]; cuisines?: string[]; staple?: string };
+import { useMemo, useRef, useState } from "react";
+import { makeLocalPlan, type Dish, type FoodState } from "./local-plan";
 
 const groups: Record<string, string[]> = {
   "畜肉类": ["猪肉", "牛肉", "羊肉", "兔肉", "猪蹄", "猪耳朵", "猪舌头", "猪尾巴", "猪脑", "牛骨髓", "排骨", "牛蹄筋", "牛板筋"],
@@ -59,10 +57,6 @@ const recipes: Dish[] = [
 const mealStyles = ["中餐", "米饭类", "面食粉类", "日料", "西餐", "韩餐", "东南亚"];
 const foodExclusions = ["畜肉类", "家禽肉", "肉脏类", "鱼虾蟹", "贝类水产", "蛋类", "豆制品"];
 
-function matchesMealStyle(dish: Dish, style: string) {
-  return dish.staple === style || (dish.cuisines ?? ["中餐"]).includes(style);
-}
-
 export default function Home() {
   const [mode, setMode] = useState<"quick" | "detailed" | null>(null);
   const [excluded, setExcluded] = useState<string[]>([]);
@@ -76,6 +70,7 @@ export default function Home() {
   const [cuisine, setCuisine] = useState("不限菜系");
   const [notes, setNotes] = useState("");
   const [plan, setPlan] = useState<Dish[] | null>(null);
+  const previousLocalMenu = useRef<string[]>([]);
   const [thinking, setThinking] = useState(false);
   const [engine, setEngine] = useState<"local" | "llm">("local");
   const [apiKey, setApiKey] = useState("");
@@ -109,30 +104,6 @@ export default function Home() {
     });
   }
 
-  function makeLocalPlan() {
-    const blockedFoods = new Set(excluded.flatMap(category => groups[category] ?? []));
-    const eligible = recipes.filter(dish =>
-      !excluded.some(category => matchesMealStyle(dish, category)) &&
-      !dish.tags.some(tag => states[tag] === "blocked" || blockedFoods.has(tag))
-    );
-    const strictFilter = mode === "detailed" && hasTendency && !tendencyConflict;
-    const wanted = strictFilter ? eligible.filter(dish => matchesMealStyle(dish, cuisine)) : eligible;
-    const scored = wanted.map((dish, index) => ({
-      dish,
-      preferred: Number(hasTendency && matchesMealStyle(dish, cuisine)),
-      score: dish.tags.filter(tag => states[tag] === "liked").length * 20 + ((index * 7 + people * 3) % 13)
-    }));
-    scored.sort((a, b) => b.preferred - a.preferred || b.score - a.score);
-    const dishes = scored.slice(0, dishCount).map(entry => entry.dish);
-    if (!dishes.length) throw new Error("现有菜库没有符合条件的菜。请返回调整餐食倾向或排除项。");
-    const filled = hasTendency && dishes.some(dish => !matchesMealStyle(dish, cuisine));
-    const notices = [];
-    if (filled) notices.push(tendencyConflict ? "已按排除项避开所选餐食类型。" : "符合餐食倾向的菜品不足，菜单包含其他符合排除条件的菜品。");
-    if (dishes.length < dishCount) notices.push(`本次可提供 ${dishes.length} 道菜，少于目标的 ${dishCount} 道。`);
-    setResultNotice(notices.join(""));
-    return dishes;
-  }
-
   function extractJson(text: string) {
     const cleaned = text.replace(/```json|```/gi, "").trim();
     const start = cleaned.indexOf("[");
@@ -155,7 +126,10 @@ export default function Home() {
     try {
       if (engine === "local") {
         await new Promise(resolve => setTimeout(resolve, 650));
-        setPlan(makeLocalPlan());
+        const result = makeLocalPlan({ recipes, groups, excluded, states, mode: mode ?? "quick", cuisine, dishCount, previous: previousLocalMenu.current });
+        previousLocalMenu.current = result.dishes.map(dish => dish.name);
+        setResultNotice(result.notice);
+        setPlan(result.dishes);
       } else {
         if (!apiKey.trim()) throw new Error("请先输入 API Key");
         const url = new URL(apiUrl);
