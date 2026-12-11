@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { makeLocalPlan } from "../app/local-plan.ts";
+import { getCompositionTargets, getDishCategory, makeLocalPlan } from "../app/local-plan.ts";
 
 const dish = (name, tags = [], extra = {}) => ({ name, note: "", tags, ...extra });
 const defaults = { groups: {}, excluded: [], states: {}, mode: "quick", cuisine: "不限菜系", dishCount: 3, previous: [] };
@@ -102,4 +102,69 @@ test("previous dishes receive a quarter of their original draw weight", () => {
     repeats += Number(result.dishes[0].name === "上一桌");
   }
   assert.ok(repeats > 1800 && repeats < 2200, `Repeated dish frequency: ${repeats}`);
+});
+
+const categoryGroups = { 畜肉类: ["牛肉"], 家禽肉: ["鸡肉"], 肉脏类: ["猪肝"], 鱼虾蟹: ["虾"], 贝类水产: ["花甲"], 蛋类: ["鸡蛋"] };
+const mixedRecipes = [
+  ...Array.from({ length: 9 }, (_, i) => dish(`荤${i}`, ["牛肉"], { cuisines: [i < 3 ? "日料" : "中餐"] })),
+  ...Array.from({ length: 9 }, (_, i) => dish(`素${i}`, ["豆腐"], { cuisines: [i < 3 ? "日料" : "中餐"] })),
+  dish("蛋菜", ["鸡蛋"]), dish("奶菜", ["奶酪"])
+];
+
+test("classification puts mixed meat dishes first and keeps eggs and dairy out of vegan dishes", () => {
+  for (const tag of ["牛肉", "鸡肉", "猪肝", "虾", "花甲"]) {
+    assert.equal(getDishCategory(dish("混合", ["豆腐", "鸡蛋", tag]), categoryGroups), "荤菜");
+  }
+  assert.equal(getDishCategory(dish("蛋", ["鸡蛋"]), categoryGroups), "蛋奶菜");
+  assert.equal(getDishCategory(dish("奶", ["黄油"]), categoryGroups), "蛋奶菜");
+  assert.equal(getDishCategory(dish("豆腐", ["豆腐"]), categoryGroups), "素菜");
+});
+
+test("all four compositions meet their targets and sort by category over repeated random draws", () => {
+  const random = seeded(1211);
+  for (const composition of ["均衡", "偏荤", "偏素", "全素"]) {
+    for (let dishCount = 2; dishCount <= 8; dishCount++) {
+      // Assert the specified rounding policy independently of the planner.
+      const meat = composition === "全素" ? 0 : composition === "偏荤" ? Math.ceil(dishCount * 2 / 3)
+        : composition === "偏素" ? Math.floor(dishCount / 3) : Math.ceil(dishCount / 2);
+      assert.deepEqual(getCompositionTargets(composition, dishCount), { meat, nonMeat: dishCount - meat });
+      let previous = [];
+      for (let i = 0; i < 40; i++) {
+        const result = plan({ recipes: mixedRecipes, groups: categoryGroups, composition, dishCount, previous, random });
+        const categories = result.dishes.map(item => getDishCategory(item, categoryGroups));
+        assert.equal(result.dishes.length, dishCount);
+        assert.equal(categories.filter(category => category === "荤菜").length, meat);
+        assert.equal(new Set(names(result)).size, dishCount);
+        if (composition === "全素") assert.ok(categories.every(category => category === "素菜"));
+        const ranks = categories.map(category => ["荤菜", "蛋奶菜", "素菜"].indexOf(category));
+        assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
+        assert.notDeepEqual(names(result), previous);
+        previous = names(result);
+      }
+    }
+  }
+});
+
+test("category quotas precede cuisine tendency, while detailed mode stays strict", () => {
+  const recipes = [dish("日荤一", ["牛肉"], { cuisines: ["日料"] }), dish("日荤二", ["鸡肉"], { cuisines: ["日料"] }), dish("中素", ["豆腐"])];
+  const options = { recipes, groups: categoryGroups, composition: "均衡", cuisine: "日料", dishCount: 2, random: () => 0 };
+  const quick = plan(options);
+  assert.deepEqual(names(quick), ["中素", "日荤一"]);
+  assert.match(quick.notice, /菜品不足/);
+  const detailed = plan({ ...options, mode: "detailed" });
+  assert.deepEqual(names(detailed), ["日荤一"]);
+  assert.match(detailed.notice, /荤素目标/);
+  const next = plan({ ...options, previous: names(quick) });
+  assert.deepEqual(names(next), ["中素", "日荤二"]);
+});
+
+test("shortages and exclusions never cause cross-category filling or relaxed vegan rules", () => {
+  const result = plan({ recipes: mixedRecipes, groups: categoryGroups, composition: "偏荤", dishCount: 6,
+    excluded: ["畜肉类"], states: { 牛肉: "liked" } });
+  assert.equal(result.dishes.length, 2);
+  assert.ok(result.dishes.every(item => !item.tags.includes("牛肉")));
+  assert.match(result.notice, /实际提供 0 道荤菜、2 道非荤菜/);
+  assert.match(result.notice, /少于目标/);
+  assert.throws(() => plan({ recipes: mixedRecipes, groups: categoryGroups, composition: "全素", dishCount: 3,
+    states: { 鸡蛋: "liked", 奶酪: "liked", 豆腐: "blocked" } }), /没有符合条件/);
 });
